@@ -10,6 +10,7 @@ import { run, button, select, micButton, PASS } from './runner.js';
 import { demoNotes } from './fingers.js';
 import { composer, newPiece, saveFile } from './compose.js';
 import { parseTune, readMidi, songFromParts, noteName, sargam, toSteps, usesFlats, beats } from './theory.js';
+import { cover, dress } from './look.js';
 import * as store from './store.js';
 import * as audio from './audio.js';
 import * as input from './input.js';
@@ -96,7 +97,7 @@ function level(n) {
         h('section', { class: 'g1 pad' }, h('h2', {}, 'Lessons'), h('ul', { class: 'list' }, l.lessons.map((x) => row(`#/lesson/${x.id}`, x.title, h('span', { class: `state ${store.data.lessons[x.id] ? 'done' : ''}` }, store.data.lessons[x.id] ? '✓ Read' : 'New'))))),
         h('section', { class: 'g1 pad' }, h('h2', {}, 'Exercises'), h('ul', { class: 'list' }, l.exercises.map((x) => row(`#/exercise/${x.id}`, x.title, mark(x.id), x.tip))))),
       h('div', { class: 'stack' },
-        h('section', { class: 'g2 pad' }, h('h2', {}, 'Song for this level'), h('p', { class: 'big' }, s.title), did(songKey(s.id, 'F')) && mark(songKey(s.id, 'F'), '', songNeed(s)), h('p', { class: 'muted' }, s.by), h('p', {}, s.about), cta(`#/song/${s.id}`, 'Learn this song', go ? 'secondary' : 'primary')),
+        h('section', { class: 'g2 pad' }, h('h2', {}, 'Song for this level'), cover(s, 'large'), h('p', { class: 'big' }, s.title), did(songKey(s.id, 'F')) && mark(songKey(s.id, 'F'), '', songNeed(s)), h('p', { class: 'muted' }, s.by), h('p', {}, s.about), cta(`#/song/${s.id}`, 'Learn this song', go ? 'secondary' : 'primary')),
         videos(n)))) };
 }
 
@@ -183,7 +184,7 @@ function daily() {
 }
 
 function songs() {
-  const card = (s, href, sub, last) => h('li', {}, link(href, [h('span', { class: 'body' }, h('strong', {}, s.title), h('span', { class: 'muted' }, sub)), did(songKey(s.id, 'F')) ? mark(songKey(s.id, 'F'), '', songNeed(s)) : songDid(s.id) ? h('span', { class: 'state tried' }, `${songDid(s.id)} ${songDid(s.id) === 1 ? 'step' : 'steps'} done`) : h('span', { class: 'state' }, last)], 'item'));
+  const card = (s, href, sub, last) => h('li', {}, link(href, [cover(s), h('span', { class: 'body' }, h('strong', {}, s.title), h('span', { class: 'muted' }, sub)), did(songKey(s.id, 'F')) ? mark(songKey(s.id, 'F'), '', songNeed(s)) : songDid(s.id) ? h('span', { class: 'state tried' }, `${songDid(s.id)} ${songDid(s.id) === 1 ? 'step' : 'steps'} done`) : h('span', { class: 'state' }, last)], 'item'));
   const own = store.data.songs;
   const file = h('input', { type: 'file', accept: '.mid,.midi,audio/midi', hidden: true, onchange: () => { if (file.files[0]) importMidi(file.files[0]); file.value = ''; } });
   return { el: page('Songs', 'Learn each one the same way: listen, one hand, the other hand, both slowly, then full speed.',
@@ -271,7 +272,7 @@ function keyboards(id = 'overview') {
     fill(); fn = h('div', { class: 'stack' }, q, h('p', { class: 'muted small' }, 'Owner\'s Manual, pages 66 to 70. "auto" means it follows the voice, Style, Song, Riyaz or arpeggio.'), box);
   }
   const el = page(PSR.name, PSR.tag, h('div', { class: 'guide-grid' },
-    h('nav', { class: 'side g1', 'aria-label': 'PSR-I500 guide' }, PSR.sections.map((x) => link(x.id === 'overview' ? '#/keyboards' : `#/keyboards/${x.id}`, x.title, x.id === id ? 'on' : '', x.id === id ? { 'aria-current': 'page' } : {}))),
+    h('nav', { class: 'side g3', 'aria-label': 'PSR-I500 guide' }, PSR.sections.map((x) => link(x.id === 'overview' ? '#/keyboards' : `#/keyboards/${x.id}`, x.title, x.id === id ? 'on' : '', x.id === id ? { 'aria-current': 'page' } : {}))),
     h('div', { class: 'stack' }, h('h2', { class: 'section-title' }, s.title), test?.el, s.blocks.map(block), fn, id === 'overview' && videos('psr', 'Watch it in use'), s.live && videos('pc', 'Watch it done'),
       h('p', { class: 'muted small' }, 'Written for this app from Yamaha\'s own documents. ', link(PSR.manual, 'Owner\'s Manual (PDF)', '', { target: '_blank', rel: 'noopener noreferrer' }), ' · ', link(PSR.support, 'Drivers and support', '', { target: '_blank', rel: 'noopener noreferrer' })))));
   return { el, destroy: test?.destroy };
@@ -341,3 +342,4 @@ store.load(); input.init(); device();
 audio.loadPiano().catch((e) => toast(e.message)); // early, so the first key sounds at once
 addEventListener('ks-midi', device); addEventListener('hashchange', () => route());
 route(); if (store.problem) toast(store.problem);
+dress();

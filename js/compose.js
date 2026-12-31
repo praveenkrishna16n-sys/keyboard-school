@@ -31,7 +31,7 @@ export function composer(piece, { ex, onResult = () => {}, next, nextLabel, onDe
     const list = checkBrief(piece, ex.brief);
     checks.replaceChildren(...list.map((x) => h('li', { class: x.ok ? 'ok' : '' }, x.text)));
     const done = list.every((x) => x.ok);
-    if (done && !after.childNodes.length) { const line = onResult(1); after.replaceChildren(h('section', { class: 'result g3' }, h('div', {}, h('h2', {}, 'Brief met'), h('p', {}, 'Every point is covered. Keep shaping it until you like it: that part is yours to judge.'), line && h('p', { class: 'state done' }, `✓ ${line}`)), next && button(nextLabel || 'Next', next, 'primary'))); }
+    if (done && !after.childNodes.length) { const line = onResult(1); after.replaceChildren(h('section', { class: 'result g2' }, h('div', {}, h('h2', {}, 'Brief met'), h('p', {}, 'Every point is covered. Keep shaping it until you like it: that part is yours to judge.'), line && h('p', { class: 'state done' }, `✓ ${line}`)), next && button(nextLabel || 'Next', next, 'primary'))); }
     if (!done) after.replaceChildren();
   }
   function draw() {

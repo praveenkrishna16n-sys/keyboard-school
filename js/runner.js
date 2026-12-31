@@ -36,7 +36,7 @@ export function micButton() {
 const pitches = (ns) => ns.map((n) => n.m);
 
 function resultCard({ score, lines, passed, done, again, next, nextLabel = 'Next', note }) {
-  const el = h('section', { class: 'result g3', tabIndex: -1, 'aria-live': 'polite' },
+  const el = h('section', { class: 'result g2', tabIndex: -1, 'aria-live': 'polite' },
     score !== null && h('p', { class: 'score' }, pct(score)),
     h('div', {}, h('h2', {}, score === null ? 'Played through' : passed ? 'Passed' : score >= 0.6 ? 'Nearly there' : 'Good start'), h('ul', {}, lines.map((l) => h('li', {}, l))), done && h('p', { class: 'state done' }, `✓ ${done}`), note && h('p', { class: 'muted' }, note)),
     h('div', { class: 'row' }, button('Try again', again, passed ? 'secondary' : 'primary'), next && button(nextLabel, next, passed ? 'primary' : 'secondary')));

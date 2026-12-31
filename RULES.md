@@ -77,8 +77,9 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 18. The first screen is a full-width hero, edge to edge, with a keyboard that can be played.
 19. All spacing sits on an 8-point grid (4 for fine details), and all text on one type scale.
 20. Each screen has one main thing to do, clearly larger than the rest.
-21. Glass panels in three depths, over slow ambient light that also responds to the notes played.
-22. Text on glass stays readable, everything works from the computer keyboard, and movement stops for people who switch animations off.
+21. Two layers, after Apple's Human Interface Guidelines on Liquid Glass (31 December 2026, at the user's request). Glass is only for what floats: the menu, the controls and pop-ups, never glass on glass. Content sits on plain panels, over slow ambient light that also responds to the notes played.
+21a. The music look comes from the app's own tunes: a staff carrying "Ode to Joy" behind every page, a cover for each song drawn from its opening notes, and titles in a serif like sheet music. **(mine)**
+22. Text on glass stays readable, everything works from the computer keyboard, and movement stops for people who switch animations off. The glass turns solid for people who ask their computer for less transparency or more contrast.
 23. It works on phone, tablet and desktop widths.
 
 ## Code used
