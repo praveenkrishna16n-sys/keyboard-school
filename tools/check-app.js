@@ -19,6 +19,8 @@ const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelect
 const key = (m, on = true, at = performance.now(), v = 90) => onMidi({ data: [on ? 0x90 : 0x80, m, on ? v : 0], timeStamp: at });
 const tap = (ms) => { ms.forEach((m) => key(m)); ms.forEach((m) => key(m, false)); };
 const btn = (t) => $$('main button').find((b) => b.textContent.trim() === t);
+/** Restores the saved progress, in the browser and in the running app. */
+const putBack = (saved) => { if (saved === null) localStorage.removeItem('keyboard-school.v1'); else localStorage.setItem('keyboard-school.v1', saved); store.load(); };
 const problems = [];
 let where = '';
 const bad = (t) => problems.push(`${where}: ${t}`);
@@ -72,7 +74,7 @@ export async function all({ from = 0, to = Infinity } = {}) {
   ];
   for (const j of jobs.slice(from, to)) try { await j(); } catch (e) { bad(e.stack.split('\n').slice(0, 2).join(' ')); }
   where = '';
-  if (saved === null) localStorage.removeItem('keyboard-school.v1'); else localStorage.setItem('keyboard-school.v1', saved);
+  putBack(saved);
   return { opened: Math.min(to, jobs.length) - from, of: jobs.length, seconds: Math.round((performance.now() - t0) / 1000), problems: [...new Set(problems)] };
 }
 /** Plays a song on the beat, `late` milliseconds behind it, and returns what the app says. */
@@ -85,7 +87,7 @@ export async function timed(id, { late = 0, skip = 0 } = {}) {
   const ev = s.notes.filter((_, i) => !skip || i % skip).flatMap((n) => [[zero + n.t * ms, n.m, true], [zero + (n.t + n.d * 0.92) * ms, n.m, false]]).sort((a, b) => a[0] - b[0]);
   while (ev.length) { while (ev.length && ev[0][0] <= performance.now()) { const [at, m, on] = ev.shift(); key(m, on, at); } await wait(4); }
   await until(() => $('.result'), 6000);
-  const out = $('.result')?.innerText; if (saved === null) localStorage.removeItem('keyboard-school.v1'); else localStorage.setItem('keyboard-school.v1', saved);
+  const out = $('.result')?.innerText; putBack(saved);
   return out;
 }
 /** Composing, recording, MIDI import, backup and typing: the parts with files and time in them. */
@@ -113,7 +115,7 @@ export async function rest() {
   await open('#/exercise/E1.1');
   const ev = (t, code) => document.body.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); ev('keydown', 'KeyQ'); out.typed = $('.key.down')?.dataset.m; ev('keyup', 'KeyQ'); out.released = !$('.key.down');
   await open('#/exercise/E1.7'); $('.controls details').open = true; const names = $('.controls select'); names.focus(); names.dispatchEvent(new Event('change', { bubbles: true })); out.lettersAfterMenu = document.activeElement !== names;
-  if (saved === null) localStorage.removeItem('keyboard-school.v1'); else localStorage.setItem('keyboard-school.v1', saved);
+  putBack(saved);
   return { ...out, problems: problems.slice(n0) };
 }
 /** For a piano the app cannot hear: every exercise shows its keys, and Next reaches the end without a score. */
@@ -140,7 +142,7 @@ export async function unheard() {
     }
     if (Object.keys(store.data.best).length) bad('saved a result it did not hear');
     if (Object.keys(store.data.played).length !== seen.play + seen.find) bad(`marked ${Object.keys(store.data.played).length} as played`);
-  } finally { if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved); }
+  } finally { putBack(saved); }
   return { seen, problems: [...new Set(problems.slice(n0))] };
 }
 /** Plays an exercise or song through a pretend microphone, as someone at an unconnected piano would. `slip` plays that step a key too high first. */
@@ -165,7 +167,7 @@ export async function mic(id, { steps = 12, slip = -1 } = {}) {
       await wait(150); if (heard.length > ms.length) bad(`step ${i + 1}: played ${ms}, heard ${heard}`);
     }
     text = $('.result .score')?.textContent || $('.runner .status').textContent;
-  } finally { off(); input.stopMic(); if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved); }
+  } finally { off(); input.stopMic(); putBack(saved); }
   return { id, heardSteps: waits.length, slowestMs: Math.max(...waits), text, problems: problems.slice(n0) };
 }
 /** Plays a song at full speed through a pretend microphone. `shift` plays every key that much too high; `silent` plays nothing. Needs the pane in view. */
@@ -179,7 +181,7 @@ export async function micTimed(id, { shift = 0, silent = false, late = 0 } = {})
     const zero = ctx.currentTime + late;
     if (!silent) for (const n of s.notes) { const [b] = await audio.prepare([n.m + shift]), src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = 0.2; g.gain.setTargetAtTime(0, zero + (n.t + n.d * 0.9) * spb, 0.08); src.connect(g).connect(out); src.start(zero + n.t * spb); }
     await until(() => $('.result'), 40000); return $('.result')?.innerText.replace(/\n+/g, ' | ');
-  } finally { btn('Stop')?.click(); input.stopMic(); if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved); }
+  } finally { btn('Stop')?.click(); input.stopMic(); putBack(saved); }
 }
 /** The parts that need real time or two tabs: rhythm, listening, composing, backup, reading hints. About 40 seconds. */
 export async function slow() {
@@ -220,6 +222,6 @@ export async function slow() {
     await open(`#/exercise/${plain.id}`); await wait(300); out.hiddenNamesKeepHints = !!$('.falling') && !!$('.want');
     btn('Start').click(); await wait(300); out.noteLit = $$('.paper .now').length > 0;
     playThrough(plain.notes, plain.bpm, 0.3); await wait(100); out.oneShort = $('.result')?.innerText.includes('1 note let go too soon') && $('.score').textContent !== '100%'; out.lightCleared = $$('.paper .now').length === 0;
-  } finally { Object.assign(store.data.settings, { labels, show }); if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved); }
+  } finally { Object.assign(store.data.settings, { labels, show }); putBack(saved); }
   return { ...out, problems: problems.slice(n0) };
 }

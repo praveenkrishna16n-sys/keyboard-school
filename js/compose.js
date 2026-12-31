@@ -115,5 +115,6 @@ export function composer(piece, { ex, onResult = () => {}, next, nextLabel, onDe
     h('div', { class: 'row' }, button('Export MIDI file', () => { const notes = pieceNotes(piece); if (!notes.length) { live.textContent = 'There is nothing to export yet.'; return; } saveFile(`${file()}.mid`, writeMidi(notes, { bpm: piece.bpm, bar: piece.bar, title: piece.title }), 'audio/midi'); live.textContent = 'MIDI file saved to your downloads.'; }), onDelete && button('Delete piece', () => { if (confirm(`Delete "${piece.title}"? This cannot be undone.`)) { if (session) stop(); onDelete(); } })), after);
   requestAnimationFrame(() => { draw(); wrap.scrollTop = (HI - 79) * ROW; });
   check();
-  return { el: root, destroy() { dead = true; stop(); off(); kb.destroy(); } };
+  addEventListener('ks-look', draw);
+  return { el: root, destroy() { removeEventListener('ks-look', draw); dead = true; stop(); off(); kb.destroy(); } };
 }

@@ -95,7 +95,7 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 /** Notes falling onto the keys. `draw(beat)` paints one moment. */
 export function falling(notes, kb, { bar = 4, beats = 6 } = {}) {
   const cv = h('canvas', { class: 'falling', 'aria-hidden': 'true' }), c = cv.getContext('2d');
-  const col = { R: css('--right'), L: css('--left'), ok: css('--good'), bad: css('--bad'), line: css('--hairline'), ink: css('--ink') };
+  let col; const dye = () => { col = { R: css('--right'), L: css('--left'), ok: css('--good'), bad: css('--bad'), line: css('--line-strong'), ink: css('--ink') }; }; dye();
   const last = Math.max(...notes.map((n) => n.t + n.d));
   let beat = 0, W = 0, H = 0;
   /** Fits the picture to its place on the page. Checked at every drawing: after "Try again" the browser may report the new size late, or not at all. */
@@ -127,7 +127,8 @@ export function falling(notes, kb, { bar = 4, beats = 6 } = {}) {
   };
   const ro = new ResizeObserver(() => draw());
   ro.observe(cv);
-  return { el: cv, draw, destroy: () => ro.disconnect() };
+  const look = () => { dye(); draw(); }; addEventListener('ks-look', look); // day or evening was chosen
+  return { el: cv, draw, destroy: () => { ro.disconnect(); removeEventListener('ks-look', look); } };
 }
 
 // ---- written music ----

@@ -59,6 +59,15 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 10e. The course goal: play one complete song from start to finish, both hands, at its real speed, with at least 90% of the notes right. **(90% is mine)**
 10f. For a film song or any other favourite, the user opens a MIDI file they have, and the app turns it into a practice song in the same steps. The app itself includes only songs that are out of copyright or written for it.
 
+## Two hours a day (added on 31 December 2026 at the user's request)
+
+10g. The daily goal is two hours. Settings also offers 15, 30, 60 and 90 minutes. **(the choice is mine)**
+10h. The day is four equal sessions: learn, play a song, ear and rhythm games, make your own tune. Each opens at the next useful thing. **(mine)**
+10i. Time counts only while notes are played or a lesson, exercise, song, drill or piece is being used. More than 90 seconds without any action counts as nothing. **(mine)**
+10j. After 25 minutes of play the app suggests a five-minute rest, never in the middle of an exercise. It can be put off. **(mine)**
+10k. Notes fly up when something is passed, more for a level, the daily goal or a milestone. Milestones count days in all, not in a row. **(mine)**
+10l. No guilt, no punishment for a missed day, no tricks to keep anyone on the page. **(mine)**
+
 ## Videos and sources
 
 11. Each level has chosen YouTube videos, linked with title and channel. They play from YouTube and are never copied. Each link is tested before it goes in.
@@ -78,7 +87,8 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 19. All spacing sits on an 8-point grid (4 for fine details), and all text on one type scale.
 20. Each screen has one main thing to do, clearly larger than the rest.
 21. Two layers, after Apple's Human Interface Guidelines on Liquid Glass (31 December 2026, at the user's request). Glass is only for what floats: the menu, the controls and pop-ups, never glass on glass. Content sits on plain panels, over slow ambient light that also responds to the notes played.
-21a. The music look comes from the app's own tunes: a staff carrying "Ode to Joy" behind every page, a cover for each song drawn from its opening notes, and titles in a serif like sheet music. **(mine)**
+21a. The music look comes from the app's own tunes: landscapes with a tune in the sky, a cover for each song drawn from its opening notes, and titles in a serif like sheet music. **(mine)**
+21b. Bright, pleasant and easy on the eyes, with Liquid Glass kept (31 December 2026, at the user's request). Two looks, a pastel Day and a calm Evening, switched with one button in the menu. Every level and practice room has its own landscape. No pure white or black pages. The landscape is quieter on pages where you play. **(all but the first sentence is mine)**
 22. Text on glass stays readable, everything works from the computer keyboard, and movement stops for people who switch animations off. The glass turns solid for people who ask their computer for less transparency or more contrast.
 23. It works on phone, tablet and desktop widths.
 

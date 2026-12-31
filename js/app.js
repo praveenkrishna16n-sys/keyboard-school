@@ -10,7 +10,8 @@ import { run, button, select, micButton, PASS } from './runner.js';
 import { demoNotes } from './fingers.js';
 import { composer, newPiece, saveFile } from './compose.js';
 import { parseTune, readMidi, songFromParts, noteName, sargam, toSteps, usesFlats, beats } from './theory.js';
-import { cover, dress } from './look.js';
+import { cover, scene, backdrop, celebrate, dress } from './look.js';
+import { SESSIONS, GOALS, kindOf, clock, milestones } from './today.js';
 import * as store from './store.js';
 import * as audio from './audio.js';
 import * as input from './input.js';
@@ -34,7 +35,19 @@ const levelLine = (l) => (levelPassed(l) ? `Level ${l.n} passed` : `Level ${l.n}
 const levelNext = (l) => l.exercises.find((x) => !passed(x.id) && !store.data.played[x.id]) || l.exercises.find((x) => !passed(x.id));
 const songDid = (id) => ['R', 'L', 'B', 'F'].filter((k) => did(songKey(id, k))).length;
 /** Saves one finished run. No score means it was played, but not heard or not in the way that counts. */
-const finished = (id, score) => (score === null ? store.played(id) : store.record(id, score));
+const finished = (id, score, need = PASS) => {
+  const before = LEVELS.filter(levelPassed).length;
+  score === null ? store.played(id) : store.record(id, score);
+  if (LEVELS.filter(levelPassed).length > before) celebrate(true); else if (score >= need && score !== null) celebrate();
+  reached();
+};
+const fullSongs = () => SONGS.filter((s) => (best(songKey(s.id, 'F')) ?? 0) >= songNeed(s)).length;
+const milestoneList = () => milestones({ passed: EXERCISES.filter((e) => passed(e.id)).length, songs: fullSongs(), levels: LEVELS.filter(levelPassed).length, pieces: store.data.pieces.filter((p) => p.melody.length > 7).length, days: Object.keys(store.data.days).length, hours: Object.keys(store.data.time).reduce((a, d) => a + store.minutes(d), 0) / 60 });
+/** Says so once, when a milestone is reached. */
+function reached() {
+  const now = milestoneList().filter((x) => x[1]).map((x) => x[0]), fresh = reached.seen && now.filter((x) => !reached.seen.includes(x)); reached.seen = now;
+  if (fresh?.length) { celebrate(true); toast(`Milestone: ${fresh.join(', ')}.`); }
+}
 /** What to show beside anything that can be finished. */
 const mark = (id, fresh = 'New', need = PASS) => { const b = best(id), ok = b >= need; return h('span', { class: `state ${ok ? 'done' : did(id) ? 'tried' : ''}` }, ok ? `✓ Passed ${pct(b)}` : b !== undefined ? `Played ${pct(b)}` : did(id) ? 'Played' : fresh); };
 const dailyNow = () => (store.data.daily?.day === store.today() ? store.data.daily : { at: 0, done: 0 });
@@ -47,37 +60,68 @@ function toast(text) { const t = $('#toast'); t.textContent = text; t.hidden = f
 addEventListener('ks-toast', (e) => toast(e.detail));
 
 /** The first thing not yet passed, in course order. */
-function nextUp() {
+function nextUp(songsToo = true) {
   for (const l of LEVELS) {
     const x = l.lessons.find((v) => !store.data.lessons[v.id]); if (x && !levelPassed(l)) return { href: `#/lesson/${x.id}`, text: x.title, level: l };
     const e = levelNext(l); if (e) return { href: `#/exercise/${e.id}`, text: e.title, level: l };
-    const s = SONGS.find((v) => v.id === l.song); if (!((best(songKey(s.id, 'F')) ?? 0) >= songNeed(s))) return { href: `#/song/${s.id}`, text: s.title, level: l };
+    const s = SONGS.find((v) => v.id === l.song); if (songsToo && !((best(songKey(s.id, 'F')) ?? 0) >= songNeed(s))) return { href: `#/song/${s.id}`, text: s.title, level: l };
   }
   return { href: '#/compose', text: 'Write something new', level: LEVELS[11] };
+}
+
+// ---------- today ----------
+const goal = () => store.data.settings.goal;
+/** Where each session goes: always the next useful thing. */
+function sessionNext(kind) {
+  if (kind === 'learn') { const n = nextUp(false); return [n.href, n.text]; }
+  if (kind === 'song') { const l = nextUp().level.n, s = LEVELS.slice(0, l).map((x) => SONGS.find((v) => v.id === x.song)).reverse().find((v) => !((best(songKey(v.id, 'F')) ?? 0) >= songNeed(v))); return s ? [`#/song/${s.id}`, s.title] : ['#/songs', 'Choose from the song book']; }
+  if (kind === 'ear') { for (let d = 0; d < 4; d++) for (const id of ['ear', 'rhythm']) { const x = ROOMS.find((r) => r.id === id); if (x.levels[d] && !passed(`D.${id}.${d}`)) return [`#/drill/${id}/${d}`, `${x.title}: ${x.levels[d]}`]; } return ['#/practice', 'Choose a practice room']; }
+  const p = [...store.data.pieces].sort((a, b) => b.updated - a.updated)[0]; return p ? [`#/compose/${p.id}`, `Carry on with "${p.title}"`] : ['#/compose/new', 'Start a new piece'];
+}
+const share = () => goal() / SESSIONS.length;
+const sessionDone = (kind) => store.minutes(store.today(), kind) >= share();
+const nextSession = () => SESSIONS.find(([k]) => !sessionDone(k)) || SESSIONS[0];
+const mins = (x) => `${Math.floor(x)} min`;
+function ring() {
+  const m = store.minutes(), part = Math.min(1, m / goal()), len = 2 * Math.PI * 52;
+  return h('div', { class: 'ring', role: 'img', 'aria-label': `${Math.floor(m)} of ${goal()} minutes played today`, html: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/>${part > 0 ? `<circle class="fill" cx="60" cy="60" r="52" stroke-dasharray="${part * len} ${len}" transform="rotate(-90 60 60)"/>` : ''}</svg><p><b>${Math.floor(m)}</b><span>of ${goal()} min</span></p>` });
+}
+const ICON = { learn: '<path d="M4 6c3-1.5 6-1.5 8 0 2-1.5 5-1.5 8 0v12c-3-1.5-6-1.5-8 0-2-1.5-5-1.5-8 0zM12 6v12"/>', song: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', ear: '<path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/>', make: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>' };
+function plan() {
+  return h('ol', { class: 'plan' }, SESSIONS.map(([k, title]) => { const [href, text] = sessionNext(k), m = store.minutes(store.today(), k), ok = sessionDone(k);
+    return h('li', {}, link(href, [h('span', { class: 'icon', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${ICON[k]}</svg>` }), h('strong', {}, title), h('span', { class: 'muted' }, text), meter(Math.min(1, m / share()), `${title} today`), h('span', { class: `state ${ok ? 'done' : ''}` }, ok ? `✓ ${mins(m)}` : `${Math.floor(m)} of ${Math.round(share())} min`)], `session ${k}`)); }));
+}
+function week() {
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [d, store.minutes(store.today(d))]; }), top = Math.max(goal(), ...days.map((d) => d[1]));
+  return h('ul', { class: 'week' }, days.map(([d, m], i) => { const bar = h('i'); bar.style.height = `${m / top * 100}%`; const name = d.toLocaleDateString('en', { weekday: 'long' }); return h('li', { class: i === 6 ? 'now' : '', title: `${name}: ${Math.floor(m)} minutes` }, h('span', { class: 'n' }, m >= 1 ? String(Math.floor(m)) : ''), h('span', { class: 'col', 'aria-hidden': 'true' }, bar), h('span', {}, i === 6 ? 'Today' : name.slice(0, 3))); }));
 }
 
 // ---------- home ----------
 function home() {
   const n = nextUp(), begun = Object.keys(store.data.best).length + Object.keys(store.data.played).length + Object.keys(store.data.lessons).length > 0;
   const wide = innerWidth, kb = keyboard(wide > 1100 ? { lo: 48, hi: 95 } : wide > 640 ? { lo: 48, hi: 83 } : { lo: 60, hi: 83 });
-  const days = store.streak(), done = EXERCISES.filter((e) => did(e.id)).length, ok = EXERCISES.filter((e) => passed(e.id)).length;
+  const m = store.minutes(), full = m >= goal(), [kind, title] = nextSession(), [href, text] = sessionNext(kind), hour = new Date().getHours();
+  const hello = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}`, all = milestoneList(), got = all.filter((x) => x[1]), ahead = all.filter((x) => !x[1]).slice(0, 5);
   const el = h('div', {},
-    h('section', { class: 'hero' },
-      h('div', { class: 'hero-copy' }, h('h1', {}, 'Play a whole song. Then write your own.'),
-        h('p', { class: 'lead' }, 'Twelve levels from the first key to a finished piece. Connect your keyboard and the app listens to every note.'),
-        h('div', { class: 'row' }, cta(n.href, begun ? `Continue: ${n.text}` : 'Start level 1'), input.midiState.status !== 'on' && cta('#/keyboards/computer', 'Connect a keyboard', 'secondary'))),
-      begun && h('aside', { class: 'hero-card g2' }, h('p', {}, h('strong', {}, `Level ${n.level.n}`), ` ${n.level.title}`), meter(levelDid(n.level) / levelAll(n.level), `Level ${n.level.n} progress`), h('p', { class: 'muted' }, `${levelDid(n.level)} of ${levelAll(n.level)} done in this level · ${done} of 120 exercises played, ${ok} passed${days ? ` · ${days} ${days === 1 ? 'day' : 'days'} in a row` : ''}`)),
-      h('div', { class: 'hero-keys' }, h('p', { class: 'hint muted' }, 'Go on, play it.'), kb.el)),
-    h('section', { class: 'page' }, h('h2', {}, 'The course'), levelList(),
-      h('div', { class: 'split' }, h('section', { class: 'g1 pad' }, h('h2', {}, 'Fifteen minutes today'), h('p', {}, dailyText('Six short exercises, starting with the ones you found hardest.')), cta('#/daily', 'Start today\'s mix', 'secondary')),
-        h('section', { class: 'g1 pad' }, h('h2', {}, 'Own a PSR-I500?'), h('p', {}, 'Every button, socket and setting, and how to connect it to a computer.'), cta('#/keyboards', 'Open the guide', 'secondary')))));
+    h('section', { class: 'hero' }, scene(n.level.n - 1, { W: 1440, H: 560 }),
+      h('div', { class: 'hero-copy' }, h('h1', {}, begun ? hello : 'Play a whole song. Then write your own.'),
+        h('p', { class: 'lead' }, !begun ? 'Twelve levels from the first key to a finished piece. Connect your keyboard and the app listens to every note.' : full ? 'You reached today\'s goal. Rest your hands, or play something just for fun.' : m >= 1 ? `${mins(m)} played today. Next: ${title.toLowerCase()}.` : 'Ready to play? Start with a warm-up.'),
+        h('div', { class: 'row' }, begun ? cta(href, full ? 'Play for fun' : `Start: ${text}`) : cta(n.href, 'Start level 1'), input.midiState.status !== 'on' && cta('#/keyboards/computer', 'Connect a keyboard', 'secondary'))),
+      h('aside', { class: 'hero-card g3' }, ring(), h('p', {}, h('strong', {}, `Level ${n.level.n}`), ` ${n.level.title}`), meter(levelDid(n.level) / levelAll(n.level), `Level ${n.level.n} progress`), h('p', { class: 'small' }, `${levelDid(n.level)} of ${levelAll(n.level)} done in this level`)),
+      h('div', { class: 'hero-keys' }, kb.el)),
+    h('div', { class: 'page' },
+      h('section', { class: 'stack' }, h('header', { class: 'head' }, h('h2', { class: 'section-title' }, 'Today\'s plan'), h('p', { class: 'muted' }, `Four short sessions, ${goal()} minutes in all, with a rest between them. Play them in any order. `, link('#/settings', 'Change the goal'))), plan()),
+      h('div', { class: 'split' }, h('section', { class: 'g1 pad' }, h('h2', {}, 'Your week'), h('p', { class: 'muted small' }, 'Minutes played each day'), week()),
+        h('section', { class: 'g1 pad' }, h('h2', {}, 'Milestones'), h('ul', { class: 'stones' }, got.map(([t]) => h('li', { class: 'got' }, t)), ahead.map(([t]) => h('li', {}, t))))),
+      h('section', { class: 'stack' }, h('h2', { class: 'section-title' }, 'The course'), levelList()),
+      h('section', { class: 'g1 pad feature' }, h('div', {}, h('h2', {}, 'Own a PSR-I500?'), h('p', {}, 'Every button, socket and setting, and how to connect it to a computer.')), cta('#/keyboards', 'Open the guide', 'secondary'))));
   return { el, destroy: kb.destroy };
 }
 function levelList() {
   const current = nextUp().level.n;
   return h('ol', { class: 'levels' }, LEVELS.map((l) => {
     const d = levelDid(l), ready = l.n === 1 || levelPassed(LEVELS[l.n - 2]) || d > 0;
-    return h('li', {}, link(`#/level/${l.n}`, [h('span', { class: 'num' }, String(l.n)), h('span', { class: 'body' }, h('strong', {}, l.title), h('span', { class: 'muted' }, l.goal)), h('span', { class: `state ${levelPassed(l) ? 'done' : d ? 'tried' : ''}` }, levelPassed(l) ? '✓ Passed' : d ? `${d} of ${levelAll(l)} done` : ready ? 'Open' : `After level ${l.n - 1}`)], `level ${l.n === current ? 'g2 current' : 'g1'} ${ready ? '' : 'later'}`));
+    return h('li', {}, link(`#/level/${l.n}`, [scene(l.n - 1), h('span', { class: 'body' }, h('strong', {}, `${l.n}. ${l.title}`), h('span', { class: 'muted' }, l.goal)), meter(d / levelAll(l), `Level ${l.n} progress`), h('span', { class: `state ${levelPassed(l) ? 'done' : d ? 'tried' : ''}` }, levelPassed(l) ? '✓ Passed' : d ? `${d} of ${levelAll(l)} done` : ready ? 'Open' : `After level ${l.n - 1}`)], `level g2 ${l.n === current ? 'current' : ''}`));
   }));
 }
 const learn = () => ({ el: page('Learn', 'Each level has five short lessons, ten checked exercises and a song. Finish them in order, or open any level you like.', levelList()) });
@@ -88,7 +132,7 @@ function level(n) {
   const les = l.lessons.find((x) => !store.data.lessons[x.id]), exr = levelNext(l);
   const go = les && !levelPassed(l) ? [`#/lesson/${les.id}`, les.title] : exr && [`#/exercise/${exr.id}`, exr.title];
   const row = (href, title, state, sub) => h('li', {}, link(href, [h('span', { class: 'body' }, h('strong', {}, title), sub && h('span', { class: 'muted' }, sub)), state], 'item'));
-  return { el: page(`Level ${n}: ${l.title}`, l.goal,
+  return { el: page(`Level ${n}: ${l.title}`, l.goal, scene(n - 1, { W: 1200, H: 180, cls: 'banner' }),
     before && !levelPassed(before) && !levelDone(l) && h('p', { class: 'note' }, `Level ${n - 1} is not finished yet. You can carry on here anyway.`),
     h('div', { class: 'progress' }, h('p', { class: `state ${levelPassed(l) ? 'done' : ''}` }, `${levelPassed(l) ? '✓ ' : ''}${levelLine(l)}`), meter(levelDid(l) / levelAll(l), `Level ${n} progress`)),
     go && h('div', {}, cta(go[0], `Next: ${go[1]}`)),
@@ -166,7 +210,7 @@ function drill(room, d) {
 function practice() {
   return { el: page('Practice', 'Nine rooms, open at any time. Each drill is newly made, so you cannot learn it by heart.',
     h('section', { class: 'g2 pad feature' }, h('div', {}, h('h2', {}, 'Daily 15 minutes'), h('p', {}, dailyText('Your weakest exercises first, then something new, then a few drills.'))), cta('#/daily', dailyNow().at >= 6 ? 'Open' : dailyNow().at ? 'Continue' : 'Start')),
-    h('ul', { class: 'rooms' }, ROOMS.map((x) => h('li', { class: 'g1 pad' }, h('h2', {}, x.title), h('p', { class: 'muted' }, x.text), x.levels.some((_, i) => did(`D.${x.id}.${i}`)) && h('p', { class: 'state' }, roomLine(x).slice(x.title.length + 2)), h('div', { class: 'chips' }, x.levels.map((t, i) => link(`#/drill/${x.id}/${i}`, [t, did(`D.${x.id}.${i}`) && mark(`D.${x.id}.${i}`)], 'chip'))))))) };
+    h('ul', { class: 'rooms' }, ROOMS.map((x, i) => h('li', { class: 'g2 room' }, scene(i + 1), h('h2', {}, x.title), h('p', { class: 'muted' }, x.text), x.levels.some((_, i) => did(`D.${x.id}.${i}`)) && h('p', { class: 'state' }, roomLine(x).slice(x.title.length + 2)), h('div', { class: 'chips' }, x.levels.map((t, i) => link(`#/drill/${x.id}/${i}`, [t, did(`D.${x.id}.${i}`) && mark(`D.${x.id}.${i}`)], 'chip'))))))) };
 }
 function daily() {
   const day = Number(store.today().replaceAll('-', '')), key = store.today();
@@ -227,7 +271,7 @@ function song(id) {
   const ex = { kind: 'play', title: s.title, notes: s.notes, bar: s.bar, pulse: s.pulse, bpm: s.bpm, flats: s.flats, mode: 'wait', labels: lv?.songLabels, drone: lv?.drone };
   const r = run(ex, { song: { pass: songNeed(s), finished({ hand, timed, speed, score }) {
     const part = hand !== 'B' && s.hands === 2 ? hand : timed && speed >= 0.995 ? 'F' : 'B';
-    finished(songKey(id, part), score); paint();
+    finished(songKey(id, part), score, part === 'F' ? songNeed(s) : PASS); paint();
     if (part === 'F' && s.goal && score >= songNeed(s)) toast('You did it. A complete song, both hands, at full speed.');
     return `${NAME[part]} done: ${songSteps(s).filter((k) => did(songKey(id, k))).length} of ${songSteps(s).length} steps${lv ? ` · ${levelLine(lv)}` : ''}`;
   } }, next: () => { location.hash = lv && lv.n < 12 ? `#/level/${lv.n + 1}` : '#/songs'; }, nextLabel: lv && lv.n < 12 ? `On to level ${lv.n + 1}` : 'More songs' });
@@ -290,10 +334,11 @@ function liveTest() {
 function settings() {
   const s = store.data.settings, set = (k) => (v) => { store.data.settings[k] = v; store.save(); };
   const vol = h('input', { type: 'range', class: 'glass-range', min: '0', max: '1', step: '0.05', value: String(s.volume), 'aria-label': 'Volume', oninput: () => { store.data.settings.volume = Number(vol.value); audio.setVolume(); }, onchange: () => store.save() });
-  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { const d = store.validate(JSON.parse(await f.text())); if (!confirm('This replaces the progress, songs and pieces saved in this browser. Continue?')) return; if (store.replaceAll(d)) { audio.setVolume(); toast('Backup restored.'); route(true); } } catch (e) { toast(e instanceof SyntaxError ? 'This is not a Keyboard School backup.' : e.message); } } });
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { const d = store.validate(JSON.parse(await f.text())); if (!confirm('This replaces the progress, songs and pieces saved in this browser. Continue?')) return; if (store.replaceAll(d)) { audio.setVolume(); setLook(store.data.settings.look); reached.seen = null; reached(); toast('Backup restored.'); route(true); } } catch (e) { toast(e instanceof SyntaxError ? 'This is not a Keyboard School backup.' : e.message); } } });
   return { el: h('div', { class: 'page narrow' }, h('header', { class: 'head' }, h('h1', {}, 'Settings')),
     h('section', { class: 'g1 pad stack' }, h('h2', {}, 'Sound and names'), h('label', { class: 'field' }, h('span', {}, 'Volume'), vol), select('Names on the keys', [['letters', 'C D E'], ['sargam', 'Sa Re Ga (Sa is C)'], ['none', 'Hidden']], s.labels, set('labels')), select('Find, listen and reading exercises', [['all', 'Show me the keys'], ['test', 'Hide them and test me']], s.show, set('show')), select('Notes from a USB keyboard', [['auto', 'Silent here: the keyboard makes its own sound'], ['on', 'Also play them in this app']], s.ownSound, set('ownSound')),
       h('p', { class: 'muted' }, 'Playing with the computer: Z to M is the lower octave, Q to P the upper one. Minus and equals shift both. Space starts and stops.')),
+    h('section', { class: 'g1 pad stack' }, h('h2', {}, 'Look and daily goal'), select('Look', [['day', 'Day: light and soft'], ['evening', 'Evening: dark and calm']], s.look, setLook), select('Daily goal', GOALS.map((g) => [String(g), g === 120 ? '2 hours' : `${g} minutes`]), String(s.goal), (v) => set('goal')(Number(v))), h('p', { class: 'muted' }, 'Time is counted only while you play or work on a lesson. After 25 minutes the app suggests a short rest. If your hands hurt, stop for the day.')),
     h('section', { class: 'g1 pad stack' }, h('h2', {}, 'Your data'), h('p', {}, 'Progress, songs and compositions are kept only in this browser. Clearing its data deletes them, so save a backup now and then.'), h('div', { class: 'row' }, button('Save a backup', () => saveFile(`keyboard-school-${store.today()}.json`, JSON.stringify(store.data), 'application/json'), 'primary'), button('Restore a backup', () => file.click()), file)),
     h('p', {}, link('#/sources', 'Sources and licences'))) };
 }
@@ -316,29 +361,58 @@ const NAV = [['learn', 'Learn', ['learn', 'level', 'lesson', 'exercise']], ['pra
 let current = null;
 function route(keep) {
   const [name = '', ...args] = location.hash.replace(/^#\/?/, '').split('/');
-  current?.destroy?.(); input.releaseAll();
+  current?.destroy?.(); input.releaseAll(); timer.page(kindOf(name, args[0]), performance.now()); keepTime();
   current = (Object.hasOwn(ROUTES, name) ? ROUTES[name] : missing)(...args);
   main.replaceChildren(current.el);
   const tab = main.querySelector('.side .on'); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 48;
   document.body.classList.toggle('at-home', name === '');
+  backdrop((name === 'level' && LEVELS[args[0] - 1] ? args[0] : LEVELS.find((l) => name === 'lesson' && l.lessons.some((x) => x.id === args[0]) || name === 'exercise' && l.exercises.some((x) => x.id === args[0]) || name === 'song' && l.song === args[0])?.n || nextUp().level.n) - 1);
+  $('#rest') && !kindOf(name, args[0]) && $('#rest').remove();
   document.title = name === '' ? 'Keyboard School' : `${main.querySelector('h1')?.textContent || ''} · Keyboard School`;
   $('#nav').replaceChildren(...NAV.map(([id, t, on]) => link(`#/${id}`, t, on.includes(name) ? 'on' : '', on.includes(name) ? { 'aria-current': 'page' } : {})));
   if (keep !== true) { scrollTo(0, 0); if (route.ran) main.focus({ preventScroll: true }); }
   route.ran = true;
 }
+function setLook(look) {
+  const s = store.data.settings; if (s.look !== look) { s.look = look; store.save(); }
+  document.documentElement.dataset.theme = look === 'evening' ? 'dark' : 'light'; dispatchEvent(new Event('ks-look')); device();
+}
+
+// ---------- practice time and rests ----------
+let unsaved = 0;
+const keepTime = () => { if (unsaved) { unsaved = 0; store.save(); } };
+const timer = clock((kind, ms) => {
+  const before = store.minutes(); store.addTime(kind, ms / 1000); unsaved += ms;
+  if (before < goal() && store.minutes() >= goal()) { celebrate(true); toast(`${goal()} minutes played today. That is your goal: well done.`); }
+  if (unsaved < 10000) return;
+  keepTime(); reached();
+  if (timer.due && !$('#rest') && !$('.running')) offerRest();
+});
+const awake = () => timer.touch(performance.now());
+for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll']) addEventListener(e, awake, { passive: true, capture: true });
+function offerRest() {
+  const close = () => { clearInterval(tick); box.remove(); }, text = h('p', {}, 'Let go of the keys, drop your shoulders, shake out your hands and look at something far away.'), title = h('h2', {}, 'Time for a short rest');
+  let tick, resting = false; const later = button('In 10 minutes', () => { if (!resting) timer.later(); close(); });
+  const go = button('Rest for 5 minutes', () => {
+    const end = Date.now() + 300000, show = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); title.textContent = s ? `Resting: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Ready when you are'; if (!s) { clearInterval(tick); later.textContent = 'Back to playing'; } };
+    timer.rested(); go.remove(); later.textContent = 'End the rest'; resting = true; tick = setInterval(show, 1000); show();
+  }, 'primary');
+  const box = h('section', { id: 'rest', class: 'g3', 'aria-label': 'Rest' }, title, text, h('div', { class: 'row' }, go, later)); document.body.append(box);
+}
 function device() {
   const m = input.midiState, usb = m.status === 'on', on = usb || input.micState.on;
-  $('#device').replaceChildren(link(on ? '#/settings' : '#/keyboards/computer', [h('i', { class: `led ${on ? 'on' : ''}`, 'aria-hidden': 'true' }), h('span', {}, usb ? m.names[0] : on ? 'Microphone' : 'No keyboard')], 'device'), link('#/settings', 'Settings', 'cog'));
+  $('#device').replaceChildren(link(on ? '#/settings' : '#/keyboards/computer', [h('i', { class: `led ${on ? 'on' : ''}`, 'aria-hidden': 'true' }), h('span', {}, usb ? m.names[0] : on ? 'Microphone' : 'No keyboard')], 'device'), h('button', { type: 'button', class: 'cog', onclick: () => setLook(store.data.settings.look === 'day' ? 'evening' : 'day') }, store.data.settings.look === 'day' ? 'Evening' : 'Day'), link('#/settings', 'Settings', 'cog'));
 }
 /** Light rises where a note is played: higher notes to the right, left hand cooler. */
 input.listen((e) => {
+  awake();
   if (!e.down || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const b = h('span', { class: e.m < 60 ? 'cool' : '' }); b.style.left = `${Math.max(2, Math.min(98, (e.m - 36) / 60 * 100))}%`; b.style.opacity = 0.35 + e.vel * 0.5;
   const box = $('#bloom'); box.append(b); if (box.childElementCount > 12) box.firstChild.remove(); b.addEventListener('animationend', () => b.remove());
 });
 // Handled here, because a real jump to #main would look like a page address.
 $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
-store.load(); input.init(); device();
+store.load(); input.init(); setLook(store.data.settings.look); reached();
 audio.loadPiano().catch((e) => toast(e.message)); // early, so the first key sounds at once
 addEventListener('ks-midi', device); addEventListener('hashchange', () => route());
 route(); if (store.problem) toast(store.problem);

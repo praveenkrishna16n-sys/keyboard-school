@@ -1,6 +1,7 @@
 // Everything the learner does is kept in this browser, under one key.
+import { GOALS } from './today.js';
 const KEY = 'keyboard-school.v1';
-const fresh = () => ({ v: 1, best: {}, played: {}, lessons: {}, pieces: [], songs: [], settings: { labels: 'letters', show: 'all', ownSound: 'auto', volume: 0.8 }, days: {}, last: null });
+const fresh = () => ({ v: 1, best: {}, played: {}, lessons: {}, pieces: [], songs: [], settings: { labels: 'letters', show: 'all', ownSound: 'auto', volume: 0.8, look: 'day', goal: 120 }, days: {}, time: {}, last: null });
 
 /** Beats in a bar that the written music can show. */
 export const BARS = [1.5, 2, 3, 4, 6];
@@ -18,8 +19,11 @@ export function validate(d) {
   if (!['letters', 'sargam', 'none'].includes(st.labels)) st.labels = f.settings.labels;
   if (!['all', 'test'].includes(st.show)) st.show = f.settings.show;
   if (!(st.volume >= 0 && st.volume <= 1)) st.volume = f.settings.volume;
+  if (!['day', 'evening'].includes(st.look)) st.look = f.settings.look;
+  if (!GOALS.includes(st.goal)) st.goal = f.settings.goal;
+  const time = Object.fromEntries(Object.entries(obj(d.time) ? d.time : {}).filter(([k, v]) => /^\d{4}-\d\d-\d\d$/.test(k) && obj(v) && Object.values(v).every((x) => Number.isFinite(x) && x >= 0)));
   const daily = obj(d.daily) && Array.isArray(d.daily.picks) && d.daily.picks.every((x) => typeof x === 'string') ? d.daily : null;
-  return { ...f, ...d, daily, settings: st, played: obj(d.played) ? d.played : {}, days: obj(d.days) ? d.days : {} };
+  return { ...f, ...d, daily, settings: st, played: obj(d.played) ? d.played : {}, days: obj(d.days) ? d.days : {}, time };
 }
 
 export let data = fresh();
@@ -27,7 +31,7 @@ export let problem = '';
 export function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { problem = 'This browser is blocking storage, so progress will be lost when you close the page.'; return; }
-  if (!raw) return;
+  if (!raw) { data = fresh(); return; }
   try { data = validate(JSON.parse(raw)); }
   catch {
     // Keep the unreadable copy, so nothing is destroyed by the next save. Removed first: there may not be room for two.
@@ -52,6 +56,10 @@ export function record(id, score) {
 }
 /** Finished, but not scored: the app could not hear it, or it was not the way that counts for a pass. */
 export function played(id) { data.days[today()] = (data.days[today()] || 0) + 1; data.played[id] = 1; save(); }
+/** Adds practice time, in seconds, to one of today's sessions. The caller saves. */
+export function addTime(kind, sec) { const t = data.time[today()] ??= {}; t[kind] = (t[kind] || 0) + sec; }
+/** Minutes practised on a day, in all or in one session. */
+export const minutes = (day = today(), kind) => { const t = data.time[day] || {}; return (kind ? t[kind] || 0 : Object.values(t).reduce((a, x) => a + x, 0)) / 60; };
 export function streak() {
   const d = new Date(); let n = 0;
   if (!data.days[today(d)]) d.setDate(d.getDate() - 1); // today is not over yet

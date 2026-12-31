@@ -35,3 +35,12 @@ test('unreadable saved data is kept aside, not overwritten', () => {
   assert.match(store.problem, /could not be read/);
   assert.equal(box.get(`${KEY}.unreadable`), '{broken');
 });
+
+test('practice time and the goal are kept, and damaged ones are dropped', () => {
+  store.replaceAll({ v: 1, best: {}, lessons: {}, pieces: [], songs: [] });
+  assert.equal(store.data.settings.goal, 120, 'older backups get the usual goal');
+  store.addTime('song', 90); store.addTime('learn', 30);
+  assert.equal(store.minutes(), 2); assert.equal(store.minutes(store.today(), 'song'), 1.5); assert.equal(store.minutes('2020-01-01'), 0);
+  const odd = store.validate({ ...store.data, time: { ...store.data.time, '2026-01-01': { song: 'x' }, junk: { song: 1 } }, settings: { goal: 999, look: 'pink' } });
+  assert.deepEqual(Object.keys(odd.time), [store.today()]); assert.equal(odd.settings.goal, 120); assert.equal(odd.settings.look, 'day');
+});
