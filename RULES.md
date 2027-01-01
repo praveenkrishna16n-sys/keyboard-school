@@ -6,7 +6,7 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 ## What it is
 
 1. The app takes someone who has never touched a keyboard to playing a whole song with both hands, and then to finishing their own piece of music.
-2. It is a web app that runs on this computer, with no account and no server. It is not published anywhere without a separate yes. **(mine)**
+2. It is a web app with no account and no server of its own. It runs on this computer, and since 1 January 2027, at the user's request, it is also public on GitHub Pages. **(the first sentence is mine)**
 3. It works with a real keyboard over USB, with the computer's own keys, or by touch and mouse. USB keyboard input needs Chrome or Edge; Safari does not support it. **(mine)**
 4. The USB connection is there so the app can check the playing: right key, right time, held long enough, and how hard it was pressed. It also lets the composing desk record what is played. Without a USB connection it cannot hear a real keyboard, and it says so. **(mine)**
 5. Progress and compositions are saved in the browser, and can be exported to a file and imported again. **(mine)**
