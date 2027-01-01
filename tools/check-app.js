@@ -1,17 +1,17 @@
 // Opens every page and plays every exercise with simulated USB notes. In the browser's console:
-//   const c = await import('/tools/check-app.js'); await c.all({ from: 0, to: 100 });      in parts; let each one finish
+//   const c = await import('./tools/check-app.js'); await c.all({ from: 0, to: 100 });      in parts; let each one finish
 //   await c.unheard();  await c.mic('minuet');                         a piano without a cable
 //   await c.timed('auld-full');                                        one song in real time
 // Saved progress is put back afterwards; reload the page when it is done.
-import { LEVELS, EXERCISES } from '/js/content/levels.js';
-import { SONGS, buildSong } from '/js/content/songs.js';
-import { ROOMS } from '/js/content/drills.js';
-import { PSR } from '/js/content/keyboards.js';
-import { toSteps } from '/js/theory.js';
-import * as input from '/js/input.js';
-import * as audio from '/js/audio.js';
+import { LEVELS, EXERCISES } from '../js/content/levels.js';
+import { SONGS, buildSong } from '../js/content/songs.js';
+import { ROOMS } from '../js/content/drills.js';
+import { PSR } from '../js/content/keyboards.js';
+import { toSteps } from '../js/theory.js';
+import * as input from '../js/input.js';
+import * as audio from '../js/audio.js';
 const { onMidi } = input;
-import * as store from '/js/store.js';
+import * as store from '../js/store.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms = 4000) => { const end = performance.now() + ms; while (performance.now() < end) { const v = f(); if (v) return v; await wait(10); } return null; };
@@ -93,7 +93,7 @@ export async function timed(id, { late = 0, skip = 0 } = {}) {
 /** Composing, recording, MIDI import, backup and typing: the parts with files and time in them. */
 export async function rest() {
   const saved = localStorage.getItem('keyboard-school.v1'), out = {}, n0 = problems.length;
-  const T = await import('/js/theory.js');
+  const T = await import('../js/theory.js');
   await open('#/compose/new'); await wait(100);
   const grid = $('.roll'), r = () => grid.getBoundingClientRect(), hit = (col, row) => grid.dispatchEvent(new MouseEvent('click', { clientX: r().left + col * 24 + 8, clientY: r().top + row * 16 + 8, bubbles: true }));
   hit(0, 12); hit(2, 10); hit(2, 10);
