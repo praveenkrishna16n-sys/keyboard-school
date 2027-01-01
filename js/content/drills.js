@@ -95,12 +95,12 @@ export function makeDrill(roomId, difficulty, seed) {
   return { bar: 4, bpm: 72, ...ex, id: `D.${roomId}.${difficulty}`, title: room.title, tip: ex.sub || room.levels[difficulty] };
 }
 
-/** Six exercises for about 15 minutes: weakest first, then whatever comes next in the course, then rooms. */
-export function dailyMix(best, exercises, seed) {
-  const r = rng(seed);
-  const weak = exercises.filter((e) => best[e.id] !== undefined && best[e.id] < 0.95).sort((a, b) => best[a.id] - best[b.id]).slice(0, 3);
-  const next = exercises.filter((e) => best[e.id] === undefined && e.kind !== 'compose').slice(0, 1);
-  const reached = Math.max(1, ...exercises.filter((e) => best[e.id] !== undefined).map((e) => e.level));
+/** Six exercises for about 15 minutes: weakest first, then whatever comes next in the course, then rooms. `played` lists what was finished without a score. */
+export function dailyMix(best, exercises, seed, played = {}) {
+  const r = rng(seed), did = (e) => best[e.id] !== undefined || played[e.id];
+  const weak = exercises.filter((e) => best[e.id] < 0.95 && e.kind !== 'compose').sort((a, b) => best[a.id] - best[b.id]).slice(0, 3);
+  const next = exercises.filter((e) => !did(e) && e.kind !== 'compose').slice(0, 1);
+  const reached = Math.max(1, ...exercises.filter(did).map((e) => e.level));
   const open = ROOMS.filter((x) => reached >= { find: 1, rhythm: 1, fingers: 3, ear: 3, reading: 4, hands: 5, scales: 6, chords: 7, sargam: 9 }[x.id]);
   const d = reached >= 10 ? 2 : reached >= 6 ? 1 : 0;
   const picks = weak.concat(next).map((e) => e.id);

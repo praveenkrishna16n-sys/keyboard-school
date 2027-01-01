@@ -1,7 +1,7 @@
 import { data } from './store.js';
 
-let ctx, master, samples, loading;
-const buffers = new Map();
+let ctx, master;
+const files = new Map(), buffers = new Map();
 const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 function start() {
@@ -23,29 +23,26 @@ export const unlock = () => start();
 /** Lets `node` hear a microphone, without playing it back. */
 export function tap(stream, size) { const from = start().createMediaStreamSource(stream), node = ctx.createAnalyser(); node.fftSize = size; from.connect(node); return { node, rate: ctx.sampleRate, stop: () => from.disconnect() }; }
 
-export function loadPiano() {
-  loading ??= new Promise((ok, bad) => {
-    const s = document.createElement('script');
-    s.src = 'vendor/piano/piano.js';
-    s.onload = () => { samples = window.MIDI.Soundfont.acoustic_grand_piano; ok(); };
-    s.onerror = () => { loading = null; bad(new Error('The piano sound could not be loaded.')); };
-    document.head.append(s);
-  });
-  return loading;
+const nameOf = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const sampled = (ms) => [...new Set(ms)].filter((m) => m >= 21 && m <= 108);
+/** Downloads one note, once. */
+function file(m) {
+  if (!files.has(m)) files.set(m, fetch(`vendor/piano/${nameOf(m)}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { files.delete(m); throw new Error('The piano sound could not be loaded.'); }));
+  return files.get(m);
 }
+/** Downloads notes before they are needed, so the first key sounds at once. */
+export const warm = (ms) => Promise.all(sampled(ms).map((m) => buffers.has(m) || file(m)));
 async function buffer(m) {
   if (!buffers.has(m)) {
     buffers.set(m, (async () => {
-      await loadPiano();
-      const b64 = samples[NAMES[m % 12] + (Math.floor(m / 12) - 1)].split(',')[1];
-      const buf = await start().decodeAudioData(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
-      buffers.set(m, buf);
+      const buf = await start().decodeAudioData(await file(m));
+      files.delete(m); buffers.set(m, buf);
       return buf;
     })().catch((e) => { buffers.delete(m); throw e; }));
   }
   return buffers.get(m);
 }
-export const prepare = (ms) => { start(); return Promise.all([...new Set(ms)].filter((m) => m >= 21 && m <= 108).map(buffer)); };
+export const prepare = (ms) => { start(); return Promise.all(sampled(ms).map(buffer)); };
 
 function voice(buf, when, vel, out) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
@@ -60,18 +57,19 @@ const release = ({ src, g }, at) => { g.gain.setTargetAtTime(0, at, 0.08); src.s
 export function press(m, vel = 0.7) {
   start();
   let v = null, gone = false;
-  // A quick tap can end before its sound is ready; it still gets a short note.
-  const go = (buf) => { v = voice(buf, ctx.currentTime, vel, master); if (gone) release(v, ctx.currentTime + 0.15); };
+  const at = performance.now();
+  // A quick tap can end before its sound is ready; it still gets a short note, unless that would come long after the tap.
+  const go = (buf) => { if (gone && performance.now() - at > 300) return; v = voice(buf, ctx.currentTime, vel, master); if (gone) release(v, ctx.currentTime + 0.15); };
   const b = buffers.get(m);
   if (b instanceof AudioBuffer) go(b); else if (m >= 21 && m <= 108) buffer(m).then(go, () => {});
   return () => { gone = true; if (v) release(v, ctx.currentTime); };
 }
 
 /** Plays a list of notes. onNote(note, isDown) follows along for the display. Await `ready` before relying on `at`. */
-export function playNotes(notes, bpm, { clicks = [], gain = 1, delay = 0.12, onNote, onEnd } = {}) {
+export function playNotes(notes, bpm, { clicks = [], delay = 0.12, onNote, onEnd } = {}) {
   start();
   const spb = 60 / bpm, out = ctx.createGain(), timers = [];
-  out.gain.value = gain; out.connect(master);
+  out.connect(master);
   const h = { at: 0, stopped: false, stop() { if (h.stopped) return; h.stopped = true; timers.forEach(clearTimeout); out.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => out.disconnect(), 300); } };
   h.ready = prepare(notes.map((n) => n.m)).then(async () => {
     if (h.stopped) return;

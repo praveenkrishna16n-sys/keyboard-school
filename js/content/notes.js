@@ -142,7 +142,7 @@ export const SONG_WHY = {
   'amazing-grace': 'The slow speed gives you time to place whole chords under a tune.',
   'silent-night': 'It teaches a soft, even left hand that does not cover the tune.',
   'bhairav-morning': 'Slow notes over a drone teach you to listen to each swara.',
-  greensleeves: 'You learn to change mood between two sections, as you will in your own pieces.',
+  greensleeves: 'You learn to change mood between two sections.',
   'first-light': 'It shows how a whole piece can grow from one small idea.',
   'auld-full': 'It uses everything in the course: reading, chords, patterns and form.',
   twinkle: 'A tune everyone knows lets you concentrate on the chord changes.',

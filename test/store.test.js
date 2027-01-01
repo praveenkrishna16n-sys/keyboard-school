@@ -15,7 +15,6 @@ test('scores and pieces survive a save and a reload', () => {
   const back = store.validate(JSON.parse(box.get(KEY)));
   assert.equal(back.best['E1.1'], 0.7);
   assert.equal(back.pieces[0].title, 'Mine');
-  assert.equal(store.streak(), 1);
   store.played('E1.2');
   const again = store.validate(JSON.parse(box.get(KEY)));
   assert.deepEqual([again.played, again.best['E1.2']], [{ 'E1.2': 1 }, undefined], 'played without a score is kept, and is not a score');

@@ -1,6 +1,6 @@
 // Opens every page and plays every exercise with simulated USB notes. In the browser's console:
 //   const c = await import('./tools/check-app.js'); await c.all({ from: 0, to: 100 });      in parts; let each one finish
-//   await c.unheard();  await c.mic('minuet');                         a piano without a cable
+//   await c.ends();  await c.unheard();  await c.mic('minuet');                         a piano without a cable
 //   await c.timed('auld-full');                                        one song in real time
 // Saved progress is put back afterwards; reload the page when it is done.
 import { LEVELS, EXERCISES } from '../js/content/levels.js';
@@ -119,6 +119,37 @@ export async function rest() {
   await open('#/exercise/E1.7'); $('.controls details').open = true; const names = $('.controls select'); names.focus(); names.dispatchEvent(new Event('change', { bubbles: true })); out.lettersAfterMenu = document.activeElement !== names;
   putBack(saved);
   return { ...out, problems: problems.slice(n0) };
+}
+/** Endings: ear buttons go away, an opened composing exercise is not counted again, a new piece gets its own address, unheard practice moves on. */
+export async function ends() {
+  const saved = localStorage.getItem('keyboard-school.v1'), n0 = problems.length, shown = (t) => btn(t)?.offsetParent, count = () => Object.values(store.data.days).reduce((a, b) => a + b, 0);
+  try {
+    const ear = EXERCISES.find((e) => e.kind === 'ear'); await open(`#/exercise/${ear.id}`); btn('Hear it').click();
+    for (const _ of ear.phrases) btn('Next phrase').click();
+    if (!$('.result')) bad('no result'); if (shown('Hear it again') || shown('Next phrase')) bad('buttons stay after the end');
+    btn('Try again').click(); if (!shown('Hear it again') || !shown('Next phrase')) bad('buttons did not come back'); $('.dots') || bad('nothing to hear');
+
+    await open('#/compose/new'); const roll = $('.roll'), old = store.data.pieces.length; roll.focus();
+    for (const k of ['Enter', 'ArrowRight', 'ArrowRight', 'Enter']) roll.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const mine = store.data.pieces[0]; if (location.hash !== `#/compose/${mine.id}`) bad(`address is ${location.hash}`); if (!roll.isConnected) bad('the desk was redrawn while drawing');
+    await open('#/learn'); history.back(); await until(() => $('.roll')); await wait(40);
+    if (store.data.pieces.length !== old + 1 || store.data.pieces[0].melody.length !== 2) bad('Back did not return to the same piece');
+
+    const ex = EXERCISES.find((e) => e.id === 'E11.3'), pick = (b, v) => { const x = $$('.chords select')[b]; x.value = v; x.dispatchEvent(new Event('change')); };
+    await open(`#/exercise/${ex.id}`); const start = count();
+    ['C', 'F', 'G', 'C'].forEach((v, b) => pick(b, v)); store.data.pieces[0].melody = [0, 4, 8, 12].flatMap((t) => [0, 1, 2, 3].map((k) => ({ t: t + k, d: 1, m: 60 }))); pick(3, 'C');
+    if (!$('.result')) bad(`brief not met: ${$('.checks').innerText}`);
+    else { const before = count(); if (before !== start + 1) bad(`finishing it counted ${before - start}`); for (let i = 0; i < 3; i++) { await open('#/learn'); await open(`#/exercise/${ex.id}`); if (!$('.result')) bad('a finished brief is not shown as met'); } if (count() !== before) bad(`opening it counted ${count() - before} more`); }
+
+    Object.assign(store.data, { best: {}, played: {}, lessons: {} });
+    for (const l of LEVELS.slice(0, 2)) { for (const x of l.lessons) store.data.lessons[x.id] = 1; for (const e of l.exercises) store.data.played[e.id] = 1; for (const k of 'BFRL') store.data.played[`S.${l.song}.${k}`] = 1; }
+    await open('#/'); if (!$('.hero-card').innerText.includes('Level 3')) bad(`after two unheard levels: ${$('.hero-card').innerText}`);
+
+    const seven = async () => { await open('#/learn'); await open('#/'); return $$('.stones li').find((x) => x.textContent === 'Seven days played')?.className; };
+    Object.assign(store.data, { days: {}, time: {} }); if (await seven() === 'got') bad('seven days reached with none played');
+    for (let d = 1; d <= 7; d++) store.data.time[`2026-12-0${d}`] = { create: 300 }; if (await seven() !== 'got') bad('days of composing do not count');
+  } finally { putBack(saved); }
+  return [...new Set(problems.slice(n0))];
 }
 /** For a piano the app cannot hear: every exercise shows its keys, and Next reaches the end without a score. */
 export async function unheard() {

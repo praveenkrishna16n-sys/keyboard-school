@@ -48,6 +48,7 @@ function resultCard({ score, lines, passed, done, again, next, nextLabel = 'Next
 const showResult = (root, after, ...card) => { after.replaceChildren(...card); root.classList.toggle('ended', card.length > 0); };
 
 export function run(ex, opts = {}) {
+  audio.warm([...(ex.notes || []), ...(ex.phrases || []).flat()].map((n) => n.m).concat((ex.prompts || []).flatMap((p) => p.notes))).catch(() => {}); // said aloud if it is still missing at Start
   return ({ play: runPlay, rhythm: runPlay, find: runFind, quiz: runQuiz, ear: runEar })[ex.kind](ex, opts);
 }
 
@@ -400,8 +401,8 @@ function runEar(ex, { onResult = () => {}, next, nextLabel } = {}) {
   function advance() {
     slips = 0; marker = null; i++; input.expect(null); kb.want();
     if (i < ex.phrases.length) { status.textContent = 'Right. Next one…'; setTimeout(() => root.isConnected && i < ex.phrases.length && play(), 700); return; }
-    const s = clean / ex.phrases.length, reset = () => { i = clean = skipped = 0; ask.hidden = false; showResult(root, after); play(); };
-    ask.hidden = true;
+    const s = clean / ex.phrases.length, reset = () => { i = clean = skipped = 0; ask.hidden = hear.hidden = skip.hidden = false; showResult(root, after); play(); };
+    ask.hidden = hear.hidden = skip.hidden = true;
     if (skipped) return showResult(root, after, resultCard({ score: null, lines: [`${ex.phrases.length} phrases heard`], done: onResult(null), note: unheardNote(), again: reset, next, nextLabel }));
     const done = onResult(s);
     showResult(root, after, resultCard({ score: s, passed: s >= PASS, lines: [`${clean} of ${ex.phrases.length} phrases with no wrong key`], done, again: reset, next, nextLabel }));

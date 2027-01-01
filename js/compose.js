@@ -17,22 +17,22 @@ export function newPiece(start = {}) {
 const saveFile = (name, bytes, type) => { const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 export { saveFile };
 
-export function composer(piece, { ex, onResult = () => {}, next, nextLabel, onDelete } = {}) {
-  let session = null, rec = null, raf = 0, len = 1, cur = { row: HI - 72, col: 0 }, undo = [], playCol = -1, dead = false;
+export function composer(piece, { ex, onResult = () => {}, next, nextLabel, onDelete, onFirstSave } = {}) {
+  let session = null, rec = null, raf = 0, len = 1, cur = { row: HI - 72, col: 0 }, undo = [], playCol = -1, dead = false, told = ex && data.best[ex.id] === 1;
   const cv = h('canvas', { class: 'roll', tabIndex: 0, role: 'application', 'aria-label': 'Melody grid. Arrow keys move, Enter adds or removes a note.' }), c = cv.getContext('2d');
   const live = h('p', { class: 'status', role: 'status' }), checks = h('ul', { class: 'checks' }), after = h('div');
   const kb = keyboard({ lo: 48, hi: 83 });
   const cols = () => piece.bars * piece.bar / STEP;
   const snap = () => { undo.push(JSON.stringify([piece.melody, piece.chords])); if (undo.length > 50) undo.shift(); undoBtn.disabled = false; };
-  const changed = () => { piece.updated = Date.now(); const i = data.pieces.findIndex((p) => p.id === piece.id); if (i < 0) data.pieces.unshift(piece); else data.pieces[i] = piece; save(); draw(); check(); };
+  const changed = () => { piece.updated = Date.now(); const i = data.pieces.findIndex((p) => p.id === piece.id); if (i < 0) { data.pieces.unshift(piece); onFirstSave?.(); } else data.pieces[i] = piece; save(); draw(); check(); };
 
   function check() {
     if (!ex) return;
     const list = checkBrief(piece, ex.brief);
     checks.replaceChildren(...list.map((x) => h('li', { class: x.ok ? 'ok' : '' }, x.text)));
     const done = list.every((x) => x.ok);
-    if (done && !after.childNodes.length) { const line = onResult(1); after.replaceChildren(h('section', { class: 'result g2' }, h('div', {}, h('h2', {}, 'Brief met'), h('p', {}, 'Every point is covered. Keep shaping it until you like it: that part is yours to judge.'), line && h('p', { class: 'state done' }, `✓ ${line}`)), next && button(nextLabel || 'Next', next, 'primary'))); }
-    if (!done) after.replaceChildren();
+    if (done && !after.childNodes.length) { const line = !told && onResult(1); told = true; after.replaceChildren(h('section', { class: 'result g2' }, h('div', {}, h('h2', {}, 'Brief met'), h('p', {}, 'Every point is covered. Keep shaping it until you like it: that part is yours to judge.'), line && h('p', { class: 'state done' }, `✓ ${line}`)), next && button(nextLabel || 'Next', next, 'primary'))); }
+    if (!done) { told = false; after.replaceChildren(); }
   }
   function draw() {
     const W = cols() * CELL, H = (HI - LO + 1) * ROW, d = Math.min(2, devicePixelRatio || 1);

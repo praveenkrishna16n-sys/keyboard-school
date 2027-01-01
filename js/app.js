@@ -32,7 +32,9 @@ const did = (id) => best(id) !== undefined || !!store.data.played[id];
 const levelDid = (l) => l.lessons.filter((x) => store.data.lessons[x.id]).length + l.exercises.filter((x) => did(x.id)).length + did(songKey(l.song, 'F'));
 const levelAll = (l) => l.lessons.length + l.exercises.length + 1;
 const levelLine = (l) => (levelPassed(l) ? `Level ${l.n} passed` : `Level ${l.n}: ${levelDid(l)} of ${levelAll(l)} done`);
-const levelNext = (l) => l.exercises.find((x) => !passed(x.id) && !store.data.played[x.id]) || l.exercises.find((x) => !passed(x.id));
+/** Passed, or played where the app could not hear it: either way, time for the next thing. */
+const past = (id, need = PASS) => (best(id) ?? 0) >= need || !!store.data.played[id];
+const levelNext = (l) => l.exercises.find((x) => !past(x.id)) || l.exercises.find((x) => !passed(x.id));
 const songDid = (id) => ['R', 'L', 'B', 'F'].filter((k) => did(songKey(id, k))).length;
 /** Saves one finished run. No score means it was played, but not heard or not in the way that counts. */
 const finished = (id, score, need = PASS) => {
@@ -42,7 +44,7 @@ const finished = (id, score, need = PASS) => {
   reached();
 };
 const fullSongs = () => SONGS.filter((s) => (best(songKey(s.id, 'F')) ?? 0) >= songNeed(s)).length;
-const milestoneList = () => milestones({ passed: EXERCISES.filter((e) => passed(e.id)).length, songs: fullSongs(), levels: LEVELS.filter(levelPassed).length, pieces: store.data.pieces.filter((p) => p.melody.length > 7).length, days: Object.keys(store.data.days).length, hours: Object.keys(store.data.time).reduce((a, d) => a + store.minutes(d), 0) / 60 });
+const milestoneList = () => milestones({ passed: EXERCISES.filter((e) => passed(e.id)).length, songs: fullSongs(), levels: LEVELS.filter(levelPassed).length, pieces: store.data.pieces.filter((p) => p.melody.length > 7).length, days: new Set([...Object.keys(store.data.days), ...Object.keys(store.data.time).filter((d) => store.minutes(d) >= 1)]).size, hours: Object.keys(store.data.time).reduce((a, d) => a + store.minutes(d), 0) / 60 });
 /** Says so once, when a milestone is reached. */
 function reached() {
   const now = milestoneList().filter((x) => x[1]).map((x) => x[0]), fresh = reached.seen && now.filter((x) => !reached.seen.includes(x)); reached.seen = now;
@@ -59,12 +61,12 @@ const meter = (v, label) => h('div', { class: 'bar', role: 'progressbar', 'aria-
 function toast(text) { const t = $('#toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 6000); }
 addEventListener('ks-toast', (e) => toast(e.detail));
 
-/** The first thing not yet passed, in course order. */
+/** The first thing not yet passed or played, in course order. */
 function nextUp(songsToo = true) {
   for (const l of LEVELS) {
     const x = l.lessons.find((v) => !store.data.lessons[v.id]); if (x && !levelPassed(l)) return { href: `#/lesson/${x.id}`, text: x.title, level: l };
-    const e = levelNext(l); if (e) return { href: `#/exercise/${e.id}`, text: e.title, level: l };
-    const s = SONGS.find((v) => v.id === l.song); if (songsToo && !((best(songKey(s.id, 'F')) ?? 0) >= songNeed(s))) return { href: `#/song/${s.id}`, text: s.title, level: l };
+    const e = l.exercises.find((v) => !past(v.id)); if (e) return { href: `#/exercise/${e.id}`, text: e.title, level: l };
+    const s = SONGS.find((v) => v.id === l.song); if (songsToo && !past(songKey(s.id, 'F'), songNeed(s))) return { href: `#/song/${s.id}`, text: s.title, level: l };
   }
   return { href: '#/compose', text: 'Write something new', level: LEVELS[11] };
 }
@@ -74,8 +76,8 @@ const goal = () => store.data.settings.goal;
 /** Where each session goes: always the next useful thing. */
 function sessionNext(kind) {
   if (kind === 'learn') { const n = nextUp(false); return [n.href, n.text]; }
-  if (kind === 'song') { const l = nextUp().level.n, s = LEVELS.slice(0, l).map((x) => SONGS.find((v) => v.id === x.song)).reverse().find((v) => !((best(songKey(v.id, 'F')) ?? 0) >= songNeed(v))); return s ? [`#/song/${s.id}`, s.title] : ['#/songs', 'Choose from the song book']; }
-  if (kind === 'ear') { for (let d = 0; d < 4; d++) for (const id of ['ear', 'rhythm']) { const x = ROOMS.find((r) => r.id === id); if (x.levels[d] && !passed(`D.${id}.${d}`)) return [`#/drill/${id}/${d}`, `${x.title}: ${x.levels[d]}`]; } return ['#/practice', 'Choose a practice room']; }
+  if (kind === 'song') { const l = nextUp().level.n, s = LEVELS.slice(0, l).map((x) => SONGS.find((v) => v.id === x.song)).reverse().find((v) => !past(songKey(v.id, 'F'), songNeed(v))); return s ? [`#/song/${s.id}`, s.title] : ['#/songs', 'Choose from the song book']; }
+  if (kind === 'ear') { for (let d = 0; d < 4; d++) for (const id of ['ear', 'rhythm']) { const x = ROOMS.find((r) => r.id === id); if (x.levels[d] && !past(`D.${id}.${d}`)) return [`#/drill/${id}/${d}`, `${x.title}: ${x.levels[d]}`]; } return ['#/practice', 'Choose a practice room']; }
   const p = [...store.data.pieces].sort((a, b) => b.updated - a.updated)[0]; return p ? [`#/compose/${p.id}`, `Carry on with "${p.title}"`] : ['#/compose/new', 'Start a new piece'];
 }
 const share = () => goal() / SESSIONS.length;
@@ -214,7 +216,7 @@ function practice() {
 }
 function daily() {
   const day = Number(store.today().replaceAll('-', '')), key = store.today();
-  if (store.data.daily?.day !== key) { store.data.daily = { day: key, picks: dailyMix(store.data.best, EXERCISES, day), at: 0 }; store.save(); }
+  if (store.data.daily?.day !== key) { store.data.daily = { day: key, picks: dailyMix(store.data.best, EXERCISES, day, store.data.played), at: 0 }; store.save(); }
   const m = store.data.daily, at = m.at, id = m.picks[at];
   if (!id) return { el: page('Done for today', `${m.done || 0} of 6 played. Come back tomorrow, or keep going in any room.`, h('div', { class: 'row' }, cta('#/practice', 'Open practice'), cta('#/songs', 'Play a song', 'secondary'))) };
   const ex = id.startsWith('D.') ? makeDrill(...id.split('.').slice(1).map((v, i) => (i ? Number(v) : v)), day + at) : EXERCISES.find((e) => e.id === id);
@@ -223,7 +225,6 @@ function daily() {
   // Counted as soon as it is finished, so leaving the page does not lose it.
   const onResult = (s) => { const m = store.data.daily; if (m.at === at) { m.at = at + 1; m.done = (m.done || 0) + 1; } finished(id, s); return `Today's mix: ${m.done} of 6 played`; };
   const top = [crumb(['#/', 'Home']), h('p', { class: 'muted small' }, `Today's mix, ${at + 1} of 6`), button('Skip this one', next, 'tertiary')], note = id.startsWith('D.') ? about(ROOMS.find((x) => x.id === id.split('.')[1]).text, ROOM_WHY[id.split('.')[1]], ex.tip) : about(...ABOUT[id], ex.tip);
-  if (ex.kind === 'compose') { const p = store.data.pieces.find((q) => q.brief === id) || Object.assign(newPiece(ex.start), { brief: id }); const r = composer(p, { ex, onResult, next }); return { el: h('div', { class: 'page' }, h('header', { class: 'head' }, h('h1', {}, ex.title), h('div', { class: 'row' }, top)), note, r.el), destroy: r.destroy }; }
   return playPage(top, ex.title, note, run(ex, { onResult, next, nextLabel: at === 5 ? 'Finish' : 'Next' }));
 }
 
@@ -288,7 +289,7 @@ function compose(id) {
     let p = store.data.pieces.find((x) => x.id === id);
     if (id === 'new') p = newPiece({ bars: 8 });
     if (!p) return missing();
-    const r = composer(p, { onDelete: () => { store.data.pieces = store.data.pieces.filter((x) => x.id !== p.id); store.save(); location.hash = '#/compose'; } });
+    const r = composer(p, { onFirstSave: () => history.replaceState(null, '', `#/compose/${p.id}`), /* so Back and reload open this piece, not another empty one */ onDelete: () => { store.data.pieces = store.data.pieces.filter((x) => x.id !== p.id); store.save(); location.hash = '#/compose'; } });
     return { el: h('div', { class: 'page' }, crumb(['#/compose', 'Compose']), h('header', { class: 'head' }, h('h1', {}, 'Composing desk')), r.el), destroy: r.destroy };
   }
   const list = store.data.pieces;
@@ -400,8 +401,8 @@ function offerRest() {
   const box = h('section', { id: 'rest', class: 'g3', 'aria-label': 'Rest' }, title, text, h('div', { class: 'row' }, go, later)); document.body.append(box);
 }
 function device() {
-  const m = input.midiState, usb = m.status === 'on', on = usb || input.micState.on;
-  $('#device').replaceChildren(link(on ? '#/settings' : '#/keyboards/computer', [h('i', { class: `led ${on ? 'on' : ''}`, 'aria-hidden': 'true' }), h('span', {}, usb ? m.names[0] : on ? 'Microphone' : 'No keyboard')], 'device'), h('button', { type: 'button', class: 'cog', onclick: () => setLook(store.data.settings.look === 'day' ? 'evening' : 'day') }, store.data.settings.look === 'day' ? 'Evening' : 'Day'), link('#/settings', 'Settings', 'cog'));
+  const m = input.midiState, usb = m.status === 'on', on = usb || input.micState.on, name = usb ? m.names[0] : on ? 'Microphone' : 'No keyboard';
+  $('#device').replaceChildren(link(on ? '#/settings' : '#/keyboards/computer', [h('i', { class: `led ${on ? 'on' : ''}`, 'aria-hidden': 'true' }), h('span', {}, name)], 'device', { 'aria-label': name }), h('button', { type: 'button', class: 'cog', onclick: () => setLook(store.data.settings.look === 'day' ? 'evening' : 'day') }, store.data.settings.look === 'day' ? 'Evening' : 'Day'), link('#/settings', 'Settings', 'cog'));
 }
 /** Light rises where a note is played: higher notes to the right, left hand cooler. */
 input.listen((e) => {
@@ -413,7 +414,7 @@ input.listen((e) => {
 // Handled here, because a real jump to #main would look like a page address.
 $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
 store.load(); input.init(); setLook(store.data.settings.look); reached();
-audio.loadPiano().catch((e) => toast(e.message)); // early, so the first key sounds at once
+audio.warm([60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72]).catch((e) => toast(e.message)); // the middle of the keyboard, so the first key sounds at once
 addEventListener('ks-midi', device); addEventListener('hashchange', () => route());
 route(); if (store.problem) toast(store.problem);
 dress();

@@ -107,7 +107,7 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 | PSR-I500 owner's manual (PDF, for reading only, not put in the app) | data.yamaha.com | 5.5 MB |
 | GlassKit 1.52.1 | npm | 1.9 MB unpacked |
 | VexFlow 5.12.0 | npm | 5.7 MB unpacked |
-| FluidR3 grand piano | GitHub, gleitz/midi-js-soundfonts | 2.6 MB |
+| FluidR3 grand piano | GitHub, gleitz/midi-js-soundfonts | 2.1 MB, one file for each note, loaded as needed |
 
 ## Done means
 

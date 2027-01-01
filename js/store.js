@@ -1,7 +1,7 @@
 // Everything the learner does is kept in this browser, under one key.
 import { GOALS } from './today.js';
 const KEY = 'keyboard-school.v1';
-const fresh = () => ({ v: 1, best: {}, played: {}, lessons: {}, pieces: [], songs: [], settings: { labels: 'letters', show: 'all', ownSound: 'auto', volume: 0.8, look: 'day', goal: 120 }, days: {}, time: {}, last: null });
+const fresh = () => ({ v: 1, best: {}, played: {}, lessons: {}, pieces: [], songs: [], settings: { labels: 'letters', show: 'all', ownSound: 'auto', volume: 0.8, look: 'day', goal: 120 }, days: {}, time: {} });
 
 /** Beats in a bar that the written music can show. */
 export const BARS = [1.5, 2, 3, 4, 6];
@@ -60,9 +60,3 @@ export function played(id) { data.days[today()] = (data.days[today()] || 0) + 1;
 export function addTime(kind, sec) { const t = data.time[today()] ??= {}; t[kind] = (t[kind] || 0) + sec; }
 /** Minutes practised on a day, in all or in one session. */
 export const minutes = (day = today(), kind) => { const t = data.time[day] || {}; return (kind ? t[kind] || 0 : Object.values(t).reduce((a, x) => a + x, 0)) / 60; };
-export function streak() {
-  const d = new Date(); let n = 0;
-  if (!data.days[today(d)]) d.setDate(d.getDate() - 1); // today is not over yet
-  while (data.days[today(d)]) { n++; d.setDate(d.getDate() - 1); }
-  return n;
-}

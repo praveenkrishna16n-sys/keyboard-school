@@ -32,7 +32,7 @@ function geometry(lo, hi) {
   return { at, count: whites.length };
 }
 
-export function keyboard({ lo = 48, hi = 83, labels = data.settings.labels, flats = false, onplay } = {}) {
+export function keyboard({ lo = 48, hi = 83, labels = data.settings.labels, flats = false } = {}) {
   const { at, count } = geometry(lo, hi), keys = new Map();
   const el = h('div', { class: `keys ${count > 21 ? 'dense' : ''}`, role: 'group', 'aria-label': 'Playable keyboard. Computer keys Z to M and Q to P also play it.' });
   el.style.setProperty('--whites', count);
@@ -47,7 +47,7 @@ export function keyboard({ lo = 48, hi = 83, labels = data.settings.labels, flat
   // Touch and mouse, with sliding from key to key and several fingers at once.
   const fingers = new Map();
   const keyAt = (e) => { const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.key'); return k && el.contains(k) ? Number(k.dataset.m) : null; };
-  const move = (e, m) => { const was = fingers.get(e.pointerId); if (was === m) return; if (was != null) input.up(was, `p${e.pointerId}`, e.timeStamp); fingers.set(e.pointerId, m); if (m != null) { input.down(m, 0.7, `p${e.pointerId}`, e.timeStamp); onplay?.(); } };
+  const move = (e, m) => { const was = fingers.get(e.pointerId); if (was === m) return; if (was != null) input.up(was, `p${e.pointerId}`, e.timeStamp); fingers.set(e.pointerId, m); if (m != null) { input.down(m, 0.7, `p${e.pointerId}`, e.timeStamp); } };
   el.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); el.setPointerCapture(e.pointerId); move(e, keyAt(e)); });
   el.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) move(e, keyAt(e)); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => { if (fingers.has(e.pointerId)) { move(e, null); fingers.delete(e.pointerId); } });
@@ -143,6 +143,7 @@ export function loadNotation() {
 
 /** Draws `count` bars from bar `from`. Returns elements by "beat/hand" so the current note can be lit. */
 export async function staff(el, notes, { bar = 4, sig, from = 0, count = 2, flats = false, clefs, width, scale = 1 } = {}) {
+  if (!window.VexFlow) el.textContent = 'Loading the music…';
   const V = await loadNotation();
   const W = (width || Math.max(260, el.clientWidth)) / scale;
   const hands = clefs || ['R', 'L'].filter((x) => notes.some((n) => (n.h || 'R') === x));

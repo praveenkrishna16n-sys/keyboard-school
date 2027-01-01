@@ -57,6 +57,12 @@ test('daily mix gives six, weakest first', () => {
   assert.equal(dailyMix({}, EXERCISES, 1).length, 6);
   const m = dailyMix({ 'E1.1': 1, 'E1.2': 0.6, 'E7.3': 0.4 }, EXERCISES, 2);
   assert.deepEqual(m.slice(0, 2), ['E7.3', 'E1.2']); assert.equal(new Set(m).size, 6);
+  const unheard = dailyMix({}, EXERCISES, 1, Object.fromEntries(EXERCISES.filter((e) => e.level < 7).map((e) => [e.id, 1])));
+  assert.equal(EXERCISES.find((e) => e.id === unheard[0]).level, 7, 'what was played without a score is not offered as new');
+});
+test('the piano has a sound file for every key', async () => {
+  const { statSync } = await import('node:fs');
+  for (let m = 21; m <= 108; m++) assert.ok(statSync(new URL(`../vendor/piano/${noteName(m, true)}.mp3`, import.meta.url)).size > 5000, noteName(m, true));
 });
 test('PSR-I500: Function list runs 1 to 73 without gaps, and every guide names its page', async () => {
   const { PSR, FUNCTIONS } = await import('../js/content/keyboards.js');
