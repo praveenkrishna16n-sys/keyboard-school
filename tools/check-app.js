@@ -40,7 +40,9 @@ function playThrough(notes, bpm, first = 1) {
 /** Everything needed for practice must be on the screen without scrolling. */
 function fits() {
   if (scrollY > 1) bad('scrolled'); const seen = (el, name) => { if (!el) return bad(`no ${name}`); const r = el.getBoundingClientRect(); if (r.height < 20 || r.top < -1 || r.bottom > innerHeight + 1) bad(`${name} is off the screen (${Math.round(r.top)} to ${Math.round(r.bottom)} of ${innerHeight})`); };
-  seen(btn('Start') || btn('Stop') || btn('Hear it'), 'Start'); seen($('.fit .keys'), 'keys'); if ($('.falling')) seen($('.falling'), 'falling notes');
+  seen(btn('Start') || btn('Stop') || btn('Hear it'), 'Start'); seen($('.fit .keys'), 'keys');
+  const nav = $('#nav'), low = nav.getBoundingClientRect(); if (getComputedStyle(nav).position === 'fixed' && low.height && getComputedStyle(nav).visibility === 'visible' && $('.fit .keys').getBoundingClientRect().bottom > low.top + 1) bad('keys are behind the menu');
+  if ($('.running .falling')) seen($('.falling'), 'falling notes');
   if (!$('.running')) { seen($('.about'), 'note'); if (/undefined/.test($('.about')?.textContent)) bad('note is empty'); }
 }
 async function playSteps(notes, bpm) {

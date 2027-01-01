@@ -17,7 +17,7 @@ Rules marked **(mine)** are the assistant's choices, not something the user aske
 4c. Every tune, scale and song shows the fingers: which finger plays, where the other four rest, and when the hand moves or the thumb passes under (added on 31 December 2026 at the user's request). Fingers that were not written by hand are worked out by the app. **(mine)**
 
 4d. The app shows how long to hold every note and checks it, also in "Wait for me" (31 December 2026). The falling bar, the lit key and the check all use the same length: hold until the bar has gone. Letting go up to a fifth early (or 0.15 seconds on short notes) is fine. By microphone this is only a hint and does not change the score. **(the last two are mine)**
-4e. Practice fits on one screen: Start/Stop, the music and the keys never need scrolling. In short windows and on phones the menu and the note step aside while playing. **(the last sentence is mine)**
+4e. Practice fits on one screen: Start/Stop, the music and the keys never need scrolling. In short windows and on phones the menu and the note step aside while playing. On phones the top bar steps aside on practice pages even before playing, and on the smallest the bottom menu too. A phone held sideways shows everything only while playing. **(all but the first sentence is mine)**
 4f. Every exercise, drill and song says at the top what it is and why it matters.
 
 ## The course

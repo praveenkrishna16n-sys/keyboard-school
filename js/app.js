@@ -222,7 +222,7 @@ function daily() {
   const next = () => { store.data.daily.at = at + 1; store.save(); route(true); };
   // Counted as soon as it is finished, so leaving the page does not lose it.
   const onResult = (s) => { const m = store.data.daily; if (m.at === at) { m.at = at + 1; m.done = (m.done || 0) + 1; } finished(id, s); return `Today's mix: ${m.done} of 6 played`; };
-  const top = [h('p', { class: 'muted small' }, `Today's mix, ${at + 1} of 6`), button('Skip this one', next, 'tertiary')], note = id.startsWith('D.') ? about(ROOMS.find((x) => x.id === id.split('.')[1]).text, ROOM_WHY[id.split('.')[1]], ex.tip) : about(...ABOUT[id], ex.tip);
+  const top = [crumb(['#/', 'Home']), h('p', { class: 'muted small' }, `Today's mix, ${at + 1} of 6`), button('Skip this one', next, 'tertiary')], note = id.startsWith('D.') ? about(ROOMS.find((x) => x.id === id.split('.')[1]).text, ROOM_WHY[id.split('.')[1]], ex.tip) : about(...ABOUT[id], ex.tip);
   if (ex.kind === 'compose') { const p = store.data.pieces.find((q) => q.brief === id) || Object.assign(newPiece(ex.start), { brief: id }); const r = composer(p, { ex, onResult, next }); return { el: h('div', { class: 'page' }, h('header', { class: 'head' }, h('h1', {}, ex.title), h('div', { class: 'row' }, top)), note, r.el), destroy: r.destroy }; }
   return playPage(top, ex.title, note, run(ex, { onResult, next, nextLabel: at === 5 ? 'Finish' : 'Next' }));
 }
